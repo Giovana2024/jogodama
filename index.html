@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jogo de Dama com Placar</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: #2e2e2e;
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: white;
+      height: 100vh;
+      justify-content: center;
+    }
+    #scoreboard {
+      margin-bottom: 20px;
+      font-size: 20px;
+      display: flex;
+      gap: 40px;
+      font-weight: bold;
+    }
+    #scoreboard div {
+      background-color: #444;
+      padding: 10px 20px;
+      border-radius: 10px;
+      min-width: 150px;
+      text-align: center;
+      box-shadow: 0 0 10px #0008;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 60px);
+      grid-template-rows: repeat(8, 60px);
+      gap: 0;
+      border: 2px solid #333;
+      box-shadow: 0 0 15px #000c;
+    }
+    .cell {
+      width: 60px;
+      height: 60px;
+      box-sizing: border-box;
+    }
+    .cell.black {
+      background-color: #769656;
+    }
+    .cell.white {
+      background-color: #eeeed2;
+    }
+    .piece {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      margin: 5px auto;
+      cursor: pointer;
+      box-shadow: 0 0 5px #00000088;
+      transition: transform 0.2s ease;
+      user-select: none;
+    }
+    .piece.red {
+      background-color: #d33c3c;
+    }
+    .piece.black {
+      background-color: #1b1b1b;
+    }
+    .selected {
+      outline: 3px solid yellow;
+      transform: scale(1.1);
+      z-index: 10;
+      position: relative;
+    }
+  </style>
+</head>
+<body>
+  <div id="scoreboard">
+    <div id="score-red">Vermelho: 0</div>
+    <div id="score-black">Preto: 0</div>
+  </div>
+
+  <div id="board"></div>
+
+  <script>
+    const board = document.getElementById('board');
+    const scoreRed = document.getElementById('score-red');
+    const scoreBlack = document.getElementById('score-black');
+
+    const SIZE = 8;
+    let selectedPiece = null;
+    let currentPlayer = 'red'; // Red sempre começa
+    const boardState = [];
+
+    let score = {
+      red: 0,
+      black: 0
+    };
+
+    function updateScore() {
+      scoreRed.textContent = `Vermelho: ${score.red}`;
+      scoreBlack.textContent = `Preto: ${score.black}`;
+    }
+
+    // Inicializa tabuleiro e peças
+    function initBoard() {
+      board.innerHTML = '';
+      for (let row = 0; row < SIZE; row++) {
+        boardState[row] = [];
+        for (let col = 0; col < SIZE; col++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          // Define cor da casa (branca ou preta)
+          if ((row + col) % 2 === 0) {
+            cell.classList.add('white');
+            boardState[row][col] = null;
+          } else {
+            cell.classList.add('black');
+            // Adiciona peças nas três primeiras e últimas linhas
+            if (row < 3) {
+              const piece = createPiece('black');
+              cell.appendChild(piece);
+              boardState[row][col] = { color: 'black', king: false };
+            } else if (row > 4) {
+              const piece = createPiece('red');
+              cell.appendChild(piece);
+              boardState[row][col] = { color: 'red', king: false };
+            } else {
+              boardState[row][col] = null;
+            }
+          }
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          cell.addEventListener('click', onCellClick);
+          board.appendChild(cell);
+        }
+      }
+      updateScore();
+    }
+
+    // Cria peça DOM
+    function createPiece(color) {
+      const piece = document.createElement('div');
+      piece.classList.add('piece', color);
+      return piece;
+    }
+
+    // Evento clique na casa
+    function onCellClick(e) {
+      const cell = e.currentTarget;
+      const row = parseInt(cell.dataset.row);
+      const col = parseInt(cell.dataset.col);
+      const piece = boardState[row][col];
+
+      if (selectedPiece) {
+        // Tentar mover peça selecionada para esta casa
+        if (canMove(selectedPiece.row, selectedPiece.col, row, col)) {
+          movePiece(selectedPiece.row, selectedPiece.col, row, col);
+          selectedPiece = null;
+          currentPlayer = currentPlayer === 'red' ? 'black' : 'red';
+        } else {
+          // Se clicou em outra peça do mesmo jogador, troca seleção
+          if (piece && piece.color === currentPlayer) {
+            selectPiece(row, col);
+          } else {
+            deselectPiece();
+          }
+        }
+      } else {
+        // Seleciona peça se for do jogador atual
+        if (piece && piece.color === currentPlayer) {
+          selectPiece(row, col);
+        }
+      }
+    }
+
+    // Seleciona peça no tabuleiro
+    function selectPiece(row, col) {
+      deselectPiece();
+      const cell = getCell(row, col);
+      cell.firstChild.classList.add('selected');
+      selectedPiece = { row, col };
+    }
+
+    // Deseleciona peça
+    function deselectPiece() {
+      if (selectedPiece) {
+        const cell = getCell(selectedPiece.row, selectedPiece.col);
+        if (cell.firstChild) {
+          cell.firstChild.classList.remove('selected');
+        }
+        selectedPiece = null;
+      }
+    }
+
+    // Retorna célula pelo row e col
+    function getCell(row, col) {
+      return board.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+    }
+
+    // Verifica se o movimento é válido (simples, só para movimentos básicos de dama)
+    function canMove(r1, c1, r2, c2) {
+      if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) return false;
+      if (boardState[r2][c2] !== null) return false; // Casa destino deve estar vazia
+      const piece = boardState[r1][c1];
+      if (!piece) return false;
+      const direction = piece.color === 'red' ? -1 : 1;
+
+      const dr = r2 - r1;
+      const dc = c2 - c1;
+
+      // Movimento simples diagonal de 1 casa
+      if (Math.abs(dr) === 1 && Math.abs(dc) === 1) {
+        if (piece.king) return true; // Rei pode andar para qualquer direção
+        if (dr === direction) return true; // Movimento normal (verifica direção)
+      }
+
+      // Captura (pular peça adversária)
+      if (Math.abs(dr) === 2 && Math.abs(dc) === 2) {
+        const jumpedRow = r1 + dr / 2;
+        const jumpedCol = c1 + dc / 2;
+        const jumpedPiece = boardState[jumpedRow][jumpedCol];
+        if (jumpedPiece && jumpedPiece.color !== piece.color) {
+          if (piece.king) return true;
+          if (dr === 2 * direction) return true;
+        }
+      }
+
+      return false;
+    }
+
+    // Move a peça, atualiza estado e DOM
+    function movePiece(r1, c1, r2, c2) {
+      const piece = boardState[r1][c1];
+      const fromCell = getCell(r1, c1);
+      const toCell = getCell(r2, c2);
+
+      // Atualiza o estado
+      boardState[r2][c2] = piece;
+      boardState[r1][c1] = null;
+
+      // Move peça no DOM
+      const pieceDOM = fromCell.firstChild;
+      fromCell.removeChild(pieceDOM);
+      toCell.appendChild(pieceDOM);
+
+      // Verifica captura
+      if (Math.abs(r2 - r1) === 2) {
+        const jumpedRow = (r1 + r2) / 2;
+        const jumpedCol = (c1 + c2) / 2;
+        const jumpedCell = getCell(jumpedRow, jumpedCol);
+        // Remove peça capturada do DOM e estado
+        jumpedCell.removeChild(jumpedCell.firstChild);
+        const capturedPiece = boardState[jumpedRow][jumpedCol];
+        boardState[jumpedRow][jumpedCol] = null;
+
+        // Atualiza pontuação do jogador atual
+        score[currentPlayer]++;
+        updateScore();
+      }
+
+      // Promoção a rei
+      if ((piece.color === 'red' && r2 === 0) || (piece.color === 'black' && r2 === SIZE - 1)) {
+        piece.king = true;
+        pieceDOM.style.border = '3px solid gold';
+      }
+
+      deselectPiece();
+    }
+
+    initBoard();
+  </script>
+</body>
+</html>
